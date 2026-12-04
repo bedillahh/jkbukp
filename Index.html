@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Jurnal Keuangan</title>
+  <meta name="theme-color" content="#17922f">
+  <meta name="description" content="Pencatatan tagihan, pembayaran dan saldo">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icons/icon-192.png">
+  <link rel="apple-touch-icon" href="icons/icon-192.png">
+  <style>
+    html, body { margin:0; height:100%; background:#ffffff; font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; }
+    #frame { position:fixed; inset:0; width:100%; height:100%; border:0; background:#f4f6f9; }
+    .layar { position:fixed; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center;
+             color:#1f2937; text-align:center; padding:24px; gap:14px; }
+    .layar img { width:180px; height:auto; }
+    .spin { width:34px; height:34px; border:4px solid #cde9d3; border-top-color:#17922f; border-radius:50%; animation:sp 1s linear infinite; }
+    @keyframes sp { to { transform:rotate(360deg); } }
+    button { background:#17922f; color:#fff; border:0; border-radius:10px; padding:11px 18px; font:inherit; font-weight:700; }
+    .hidden { display:none !important; }
+    #pasang { position:fixed; left:12px; right:12px; bottom:12px; z-index:10; background:#fff; color:#111;
+              border-radius:14px; padding:12px 14px; box-shadow:0 8px 24px rgba(0,0,0,.25);
+              display:flex; align-items:center; gap:12px; }
+    #pasang img { width:40px; height:40px; border-radius:10px; }
+    #pasang div { flex:1; font-size:14px; }
+    #pasang button { background:#17922f; color:#fff; padding:9px 14px; }
+    #pasang .x { background:none; color:#6b7280; padding:6px 8px; }
+  </style>
+  <script src="config.js"></script>
+</head>
+<body>
+  <div class="layar" id="muat">
+    <img src="icons/logo.png" alt="Jurnal Keuangan">
+    <div class="spin"></div>
+    <div>Memuat…</div>
+  </div>
+
+  <div class="layar hidden" id="offline">
+    <img src="icons/logo.png" alt="Jurnal Keuangan">
+    <h2 style="margin:0">Tidak ada koneksi internet</h2>
+    <div>Aplikasi ini membutuhkan internet untuk membaca dan menyimpan data.</div>
+    <button onclick="location.reload()">Coba lagi</button>
+  </div>
+
+  <div class="layar hidden" id="belumAtur">
+    <h2 style="margin:0">Link aplikasi belum diatur</h2>
+    <div>Buka file <b>config.js</b> dan isi APP_URL dengan URL Aplikasi Web Apps Script.</div>
+  </div>
+
+  <iframe id="frame" class="hidden" title="Jurnal Keuangan"
+          allow="camera; clipboard-write" referrerpolicy="no-referrer-when-downgrade"></iframe>
+
+  <div id="pasang" class="hidden">
+    <img src="icons/icon-192.png" alt="">
+    <div><b>Pasang aplikasi</b><br>Tambahkan Jurnal Keuangan ke layar utama HP.</div>
+    <button id="btnPasang">Pasang</button>
+    <button class="x" id="btnTutup" aria-label="Tutup">✕</button>
+  </div>
+
+  <script>
+    (function () {
+      var url = window.APP_URL || '';
+      var frame = document.getElementById('frame');
+      function tampil(id) {
+        ['muat', 'offline', 'belumAtur'].forEach(function (x) {
+          document.getElementById(x).classList.toggle('hidden', x !== id);
+        });
+        frame.classList.toggle('hidden', id !== 'frame');
+      }
+
+      if (!/^https:\/\/script\.google\.com\/macros\/s\/[^/]+\/exec/.test(url) || url.indexOf('GANTI_') !== -1) {
+        tampil('belumAtur');
+      } else if (!navigator.onLine) {
+        tampil('offline');
+      } else {
+        frame.addEventListener('load', function () { tampil('frame'); });
+        frame.src = url;
+        setTimeout(function () { if (!navigator.onLine) tampil('offline'); }, 15000);
+      }
+      window.addEventListener('offline', function () { tampil('offline'); });
+      window.addEventListener('online', function () { location.reload(); });
+
+      // Simpan login: aplikasi di dalam (Apps Script) menitipkan token di sini, karena
+      // penyimpanannya sendiri bisa hilang setiap kali aplikasi diperbarui.
+      // Hanya menerima pesan dari bingkai aplikasi Google (googleusercontent.com).
+      function dariGoogle(o) { return /^https:\/\/[a-z0-9-]+-script\.googleusercontent\.com$/.test(o); }
+      window.addEventListener('message', function (e) {
+        if (!dariGoogle(e.origin) || !e.data || typeof e.data !== 'object') return;
+        if (e.data.jk === 'setToken') {
+          try { e.data.token ? localStorage.setItem('jk_token', String(e.data.token)) : localStorage.removeItem('jk_token'); } catch (err) {}
+        } else if (e.data.jk === 'getToken' && e.source) {
+          var t = ''; try { t = localStorage.getItem('jk_token') || ''; } catch (err) {}
+          e.source.postMessage({ jk: 'token', token: t }, e.origin);
+        }
+      });
+
+      // Service worker (agar bisa dipasang)
+      if ('serviceWorker' in navigator) {
+        navigator.serviceWorker.register('sw.js').catch(function () {});
+      }
+
+      // Tombol "Pasang" (Android Chrome)
+      var promptPasang = null;
+      window.addEventListener('beforeinstallprompt', function (e) {
+        e.preventDefault(); promptPasang = e;
+        try { if (localStorage.getItem('tutupPasang')) return; } catch (err) {}
+        document.getElementById('pasang').classList.remove('hidden');
+      });
+      document.getElementById('btnPasang').addEventListener('click', function () {
+        if (!promptPasang) return;
+        promptPasang.prompt();
+        promptPasang.userChoice.finally(function () { document.getElementById('pasang').classList.add('hidden'); });
+      });
+      document.getElementById('btnTutup').addEventListener('click', function () {
+        document.getElementById('pasang').classList.add('hidden');
+        try { localStorage.setItem('tutupPasang', '1'); } catch (err) {}
+      });
+      window.addEventListener('appinstalled', function () { document.getElementById('pasang').classList.add('hidden'); });
+    })();
+  </script>
+</body>
+</html>

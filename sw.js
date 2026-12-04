@@ -1,7 +1,7 @@
 // Service worker sederhana: menyimpan "cangkang" aplikasi agar bisa dipasang
 // dan tetap tampil (dengan pesan offline) saat tidak ada internet.
 // Data jurnal tidak disimpan di HP — selalu diambil langsung dari Google.
-const CACHE = 'jurnal-shell-v2';
+const CACHE = 'jurnal-shell-v3';
 const SHELL = ['./', 'index.html', 'config.js', 'manifest.webmanifest',
   'icons/icon-192.png', 'icons/icon-512.png', 'icons/maskable-512.png', 'icons/logo.png'];
 
